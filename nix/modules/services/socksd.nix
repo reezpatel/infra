@@ -54,7 +54,11 @@
       Match User socksd
         ForceCommand internal-sftp
         AllowTcpForwarding remote
-        PermitListen 127.0.0.1:1080
+        # "*:1080" not "127.0.0.1:1080": a bare `-R 1080` requests listen host
+        # "localhost" (the name), which sshd treats as distinct from 127.0.0.1
+        # and refuses. GatewayPorts=no still forces the actual bind to
+        # loopback, so the wildcard admits no extra exposure.
+        PermitListen *:1080
         AllowStreamLocalForwarding no
         AllowAgentForwarding no
         PermitTTY no
