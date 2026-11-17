@@ -1,27 +1,30 @@
 {...}: {
-  # socksd — single-purpose SSH account for SOCKS5 access to slayer-reachable
-  # networks (e.g. the chisel R:socks listener on 1080, or the mesh). Made for
-  # the corp-managed Mac where unsigned binaries (chisel client) are blocked:
-  # macOS ships OpenSSH, so the Mac only needs `ssh -D`.
+  # socksd — single-purpose SSH account that lets the corp-managed Mac publish
+  # a SOCKS5 proxy onto slayer's loopback using ONLY macOS' built-in OpenSSH
+  # (unsigned binaries like the chisel client are MDM-blocked on the Mac).
   #
   # Lockdown model (defense in depth):
   #   - key-only auth (fleet sshd already sets PasswordAuthentication=false;
-  #     the key is a dedicated pair — slayer-hostkey-encrypted, below)
+  #     the key is a dedicated pair — private half in the agenix secret below)
   #   - shell is nologin: even if the sshd Match block were lost, no login
   #   - Match User socksd: ForceCommand internal-sftp (a no-op builtin that
   #     never touches a shell) + AllowTcpForwarding=remote + no PTY/agent/X11/
-  #     local-forwarding/tunnel. Only `ssh -R` (reverse SOCKS) survives.
-  #   - not in wheel, no sudo, immutable-ish: nothing to escalate with
+  #     local-forwarding/tunnel. Only `ssh -R` survives, and PermitListen pins
+  #     it to exactly 127.0.0.1:1080.
+  #   - not in wheel, no sudo: nothing to escalate with
   #
-  # One-time setup:
-  #   ssh-keygen -t ed25519 -f /tmp/socksd -N '' -C socksd-socks-only
-  #   cat /tmp/socksd.pub   → paste into authorizedKeys below
-  #   agenix -e secerts/socksd-id-ed25519.age   → paste the PRIVATE key
-  # Usage (on the remote Mac — reverse-publish a SOCKS proxy onto slayer:
-  #     ssh -i socksd-key -N -R 1080:127.0.0.1:1080 socksd@147.93.171.18 -p 7272 &
-#       + separately a local -D 1080 on the Mac (ssh can't reverse-publish
-#       a dynamic SOCKS directly — it needs a local listener to forward to)
-  #   curl --socks5-hostname localhost:1080 http://internal-host/  → exits via the Mac
+  # Usage — the Mac needs BOTH (ssh can't reverse-publish a dynamic SOCKS
+  # directly; -R can only forward to an existing local listener):
+  #   1. SOCKS server on the Mac (needs Remote Login enabled):
+  #        ssh -N -D 127.0.0.1:1080 localhost
+  #   2. Publish it onto slayer:
+  #        ssh -i socksd-key -N -R 1080:127.0.0.1:1080 socksd@147.93.171.18 -p 7272
+  #
+  # Then, from slayer (the -R bind is loopback-only; GatewayPorts is off):
+  #   curl --socks5-hostname 127.0.0.1:1080 https://internal-api/health
+  # From any other machine (e.g. divine), hop the port over first:
+  #   ssh -L 1080:127.0.0.1:1080 reezpatel@147.93.171.18 -p 7272 -N &
+  #   curl --socks5-hostname localhost:1080 https://internal-api/health
   flake.modules.nixos.socksd = {
     lib,
     pkgs,
@@ -39,7 +42,6 @@
     users.users.socksd = {
       isSystemUser = true;
       group = "socksd";
-      # nologin shell (set again below; also absent from /etc/shells)
       openssh.authorizedKeys.keys = [
         "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAII9bePwTSJ6Dhxv+aU+yupA1rhLLcGG2N3EX9rQ9nrAH socksd-socks-only"
       ];
