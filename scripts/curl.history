@@ -1,6 +1,21 @@
 # curl.history — Lowe's internal APIs via SOCKS tunnel
 # path: divine --(ssh -L 1080)--> slayer:1080 --(ssh -R, socksd)--> Mac --> corp VPN
 # generated 2026-11-17T16:54:55Z
+#
+# API SUMMARY
+# | # | API | What it does | Client / auth | Result |
+# |---|-----|--------------|---------------|--------|
+# | 0 | Tunnel sanity | Proves traffic exits via the Mac (google 301) | none | 301 |
+# | 1 | EOP auth token | OAuth2 client_credentials → JWT (15 min TTL) for EOP order services | a3ce3855 (order-list client) | 200 |
+# | 2 | GraphQL orderList | Finds orders/receipts + invoices by credit-card token (chargeback receipt retrieval) | EOP token, clientName SIMSReceiving | 200 (0 matches for test card) |
+# | 3 | EDP auth token | Same OAuth flow, different registered client for delivery/order-detail services | 1a8f4a69 (EDP client) | 200 |
+# | 4 | Order details | Full order record by order_number: payment, shipment, invoices, customer, notes | EDP token, clientName frc-assist-service | 200 |
+# | 5 | EDP delivery details | Proof-of-delivery data by orderId: delivery id, date, instructions, attributes | EDP token | 200 |
+# | 6 | Receipt image | Receipt document (metadata/ref) for an order from MRV storage | none beyond network reach | 200 (5.8 KB JSON) |
+#
+# NOTE: client tokens are NOT interchangeable — a3ce3855 token on the
+# order-detail API returns 403 consumer_name is forbidden. Generate fresh
+# tokens per session; TTL is 900s.
 
 ================================================================
 ### 0. TUNNEL SANITY — google.com via the Mac's network
