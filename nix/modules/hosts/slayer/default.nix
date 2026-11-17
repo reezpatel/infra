@@ -19,6 +19,7 @@
       twodb-server
       komodo-core
       chisel
+      socksd
 
       # Host-specific
       ./_hardware-configuration.nix

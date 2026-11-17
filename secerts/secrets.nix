@@ -49,6 +49,7 @@ in
   "forgejo-runner-token.age".publicKeys = all;
   "forgejo-password.age".publicKeys = all;
   "frp-token.age".publicKeys = all;
+  "socksd-id-ed25519.age".publicKeys = all;
   "webdav-password.age".publicKeys = all;
   "opencode-auth.age".publicKeys = all;
 
