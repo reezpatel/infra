@@ -18,6 +18,7 @@
       memgraph
       twodb-server
       komodo-core
+      chisel
 
       # Host-specific
       ./_hardware-configuration.nix
