@@ -9,9 +9,9 @@
   # a file (chisel's --auth flag takes the raw string on the command line,
   # which would leak via the world-readable /nix/store + /proc cmdline — so
   # the secret goes in an agenix file instead). Reuses the
-  # previously-reserved `frp-token.age` secret; content is a single
-  # credentials line:
-  #   mac:$(openssl rand -base64 32)
+  # previously-reserved `frp-token.age` secret; chisel 1.13 wants JSON:
+  #   {"mac:<password>": [""]}
+  # ("" = allow all remotes incl. R:socks — SOCKS no longer bypasses ACLs)
   # (regenerate with: agenix -e secerts/frp-token.age)
   #
   # Client (on the remote Mac):
