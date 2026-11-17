@@ -10,15 +10,13 @@
   #   - Match User socksd: ForceCommand internal-sftp (a no-op builtin that
   #     never touches a shell) + AllowTcpForwarding=remote + no PTY/agent/X11/
   #     local-forwarding/tunnel. Only `ssh -R` survives, and PermitListen pins
-  #     it to exactly 127.0.0.1:1080.
+  #     it to port 1080 (bind stays loopback-only via GatewayPorts=no).
   #   - not in wheel, no sudo: nothing to escalate with
   #
-  # Usage — the Mac needs BOTH (ssh can't reverse-publish a dynamic SOCKS
-  # directly; -R can only forward to an existing local listener):
-  #   1. SOCKS server on the Mac (needs Remote Login enabled):
-  #        ssh -N -D 127.0.0.1:1080 localhost
-  #   2. Publish it onto slayer:
-  #        ssh -i socksd-key -N -R 1080:127.0.0.1:1080 socksd@147.93.171.18 -p 7272
+  # Usage — one command on the Mac (OpenSSH 7.6+: `-R <port>` with NO target
+  # makes sshd run a SOCKS5 server on the remote that resolves/connects from
+  # the Mac, so VPN hostnames work):
+  #     ssh -i socksd-key -N -R 1080 socksd@147.93.171.18 -p 7272
   #
   # Then, from slayer (the -R bind is loopback-only; GatewayPorts is off):
   #   curl --socks5-hostname 127.0.0.1:1080 https://internal-api/health
