@@ -19,7 +19,7 @@
   #   agenix -e secerts/socksd-id-ed25519.age   → paste the PRIVATE key
   # Usage (from any machine holding the private key):
   #   ssh -i socksd-id-ed25519 -N -D 1080 socksd@147.93.171.18 -p 7272
-  #   curl --socks5-hostname localhost:1080 http://slayer.lan.nb:1080/...  (etc.)
+  #   curl --socks5-hostname localhost:1080 http://internal-host/  → exits via the Mac
   flake.modules.nixos.socksd = {
     lib,
     pkgs,
@@ -50,6 +50,7 @@
       Match User socksd
         ForceCommand internal-sftp
         AllowTcpForwarding local
+        PermitOpen 127.0.0.1:1080
         AllowStreamLocalForwarding no
         AllowAgentForwarding no
         PermitTTY no
