@@ -9,16 +9,18 @@
   #     the key is a dedicated pair — slayer-hostkey-encrypted, below)
   #   - shell is nologin: even if the sshd Match block were lost, no login
   #   - Match User socksd: ForceCommand internal-sftp (a no-op builtin that
-  #     never touches a shell) + AllowTcpForwarding=local + no PTY/agent/X11/
-  #     remote-forwarding/tunnel. Only `ssh -D` (dynamic SOCKS) survives.
+  #     never touches a shell) + AllowTcpForwarding=remote + no PTY/agent/X11/
+  #     local-forwarding/tunnel. Only `ssh -R` (reverse SOCKS) survives.
   #   - not in wheel, no sudo, immutable-ish: nothing to escalate with
   #
   # One-time setup:
   #   ssh-keygen -t ed25519 -f /tmp/socksd -N '' -C socksd-socks-only
   #   cat /tmp/socksd.pub   → paste into authorizedKeys below
   #   agenix -e secerts/socksd-id-ed25519.age   → paste the PRIVATE key
-  # Usage (from any machine holding the private key):
-  #   ssh -i socksd-id-ed25519 -N -D 1080 socksd@147.93.171.18 -p 7272
+  # Usage (on the remote Mac — reverse-publish a SOCKS proxy onto slayer:
+  #     ssh -i socksd-key -N -R 1080:127.0.0.1:1080 socksd@147.93.171.18 -p 7272 &
+#       + separately a local -D 1080 on the Mac (ssh can't reverse-publish
+#       a dynamic SOCKS directly — it needs a local listener to forward to)
   #   curl --socks5-hostname localhost:1080 http://internal-host/  → exits via the Mac
   flake.modules.nixos.socksd = {
     lib,
@@ -49,8 +51,8 @@
     services.openssh.extraConfig = ''
       Match User socksd
         ForceCommand internal-sftp
-        AllowTcpForwarding local
-        PermitOpen 127.0.0.1:1080
+        AllowTcpForwarding remote
+        PermitListen 127.0.0.1:1080
         AllowStreamLocalForwarding no
         AllowAgentForwarding no
         PermitTTY no
