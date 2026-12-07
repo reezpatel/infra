@@ -47,6 +47,17 @@
 
     nixpkgs.url = "github:nixos/nixpkgs?ref=nixos-unstable";
 
+    # nix-update pinned to a flake release: nixpkgs' 1.16.0 passes the
+    # *unmaterialized* store path from `nix flake metadata` (Nix ≥2.35 lazy
+    # trees report the path without copying it) to builtins.getFlake, so
+    # every `nix-update --flake` eval dies with "opening file
+    # /nix/store/...-source/...: No such file or directory". v1.17.0 uses
+    # `nix flake prefetch`, which copies. See upstream commit dcef4fd.
+    nix-update = {
+      url = "github:Mic92/nix-update/v1.17.0";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     agenix.url = "github:ryantm/agenix";
 
     twodb = {

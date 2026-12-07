@@ -49,6 +49,13 @@ update-packages:
     exit 0
   fi
 
+  # nix-update is run via the flake (apps.nix-update, pinned in flake.lock),
+  # not PATH: the system's installed nix-update (nixpkgs' 1.16.0) is broken
+  # with Nix >=2.35 lazy flakes ("nix flake metadata" reports the source
+  # store path without copying it, so the --flake eval dies with
+  # "No such file or directory"). See inputs.nix-update in flake.nix.
+  update_bin=(nix run .#nix-update --)
+
   while read -r system attr; do
     [[ -z "$system" || -z "$attr" ]] && continue
     if [[ "$system" != "$current_system" ]]; then
@@ -63,7 +70,7 @@ update-packages:
         args+=(--version-regex 'v([0-9].*)')
         ;;
     esac
-    nix-update --flake --system "$system" --option extra-platforms "$system" "${args[@]}" "$attr"
+    "${update_bin[@]}" --flake --system "$system" --option extra-platforms "$system" "${args[@]}" "$attr"
   done <<< "$packages"
 
 update-package attr system="x86_64-linux":
@@ -84,7 +91,10 @@ update-package attr system="x86_64-linux":
       args+=(--version-regex 'v([0-9].*)')
       ;;
   esac
-  nix-update --flake --system "{{system}}" --option extra-platforms "{{system}}" "${args[@]}" "{{attr}}"
+
+  # Run via the flake-pinned app (see update-packages note) — NOT the
+  # possibly-stale nix-update on PATH.
+  nix run .#nix-update -- --flake --system "{{system}}" --option extra-platforms "{{system}}" "${args[@]}" "{{attr}}"
 
 kill-builds:
   #!/usr/bin/env bash

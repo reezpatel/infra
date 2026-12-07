@@ -149,6 +149,27 @@ in
     rpi5
   ];
 
+  # Second two-runner instance (two-runner-2) — enrolls against the Dispatch
+  # gateway on trinity (trinity.lan.nb:6422) with its own enrollment token.
+  # Same host set as twodb-enroll. Rotate: agenix -e secerts/twodb-enroll-2.age
+  "twodb-enroll-2.age".publicKeys = [
+    user1
+    muse
+    vixen
+    divine
+    luffy
+    trinity
+    slayer
+    divergent
+    ace
+    atomata
+    rpi1
+    rpi2
+    rpi3
+    rpi4
+    rpi5
+  ];
+
   # Komodo Server Onboarding Key — ONE shared key for every periphery agent
   # (Settings → Server Onboarding Keys in the Komodo UI on slayer). Lets each
   # host register itself as a Server on first outbound connect. The file is

@@ -28,8 +28,6 @@
       # Identity
       ({ ... }: {
         hostname = "muse";
-        # Host Firecracker microvms for Dispatch (kvm-amd loaded in hardware config).
-        services.two-runner.microvm = true;
         # AI pipelines for Dispatch/Toolkit (video → frames, OCR, whisper, doc/pdf → markdown, video → audio). The RTX 3090
         # comes from the nvidia module (via `server`): gpu = true exposes /run/opengl-driver/lib so whisper runs on CUDA.
         # One pipeline at a time — a single GPU. First runs download Python wheels + model weights (needs internet).

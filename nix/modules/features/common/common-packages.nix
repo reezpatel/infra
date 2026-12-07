@@ -13,7 +13,11 @@
       vim
       wget
       autoenv
-      nix-update
+      # nix-update from its own flake (see inputs.nix-update): nixpkgs' 1.16.0
+      # is broken with Nix 2.35 lazy flakes — `nix flake metadata` no longer
+      # copies the flake source to the store, so nix-update's eval of
+      # `--flake` packages fails. v1.17.0 prefetches instead.
+      inputs.nix-update.packages.${pkgs.stdenv.hostPlatform.system}.default
       nh
       just
       nushell
@@ -37,4 +41,17 @@
 in {
   flake.modules.darwin.common-packages = commonPackagesModule;
   flake.modules.nixos.common-packages = commonPackagesModule;
+
+  # `nix run .#nix-update` — same pinned version as environment.systemPackages
+  # (see inputs.nix-update), so `just update-packages` works on any checkout
+  # regardless of which nix-update the host's current system generation has.
+  perSystem = {
+    pkgs,
+    ...
+  }: {
+    apps.nix-update = {
+      type = "app";
+      program = "${inputs.nix-update.packages.${pkgs.stdenv.hostPlatform.system}.default}/bin/nix-update";
+    };
+  };
 }

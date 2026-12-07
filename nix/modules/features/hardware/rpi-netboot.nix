@@ -271,8 +271,9 @@
             "sd_mod"
           ];
 
+          # The initrd is always systemd-managed now (nixpkgs removed the
+          # scripted initrd, and with it `boot.initrd.systemd.enable`).
           boot.initrd.systemd = {
-            enable = true;
             storePaths = [
               "${pkgs.openiscsi}"
             ];

@@ -36,8 +36,6 @@
         ];
         hostname = "divine";
         nvidiaGpu.enableCuda = true;
-        # Host Firecracker microvms for Dispatch (kvm-amd loaded in hardware config).
-        services.two-runner.microvm = true;
         # AI pipelines for Dispatch/Toolkit; gpu = true exposes the NVIDIA driver so whisper runs on CUDA.
         services.two-runner.pipelines = {
           enable = true;

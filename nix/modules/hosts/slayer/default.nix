@@ -17,8 +17,8 @@
       postgresql
       memgraph
       twodb-server
-      komodo-core
-      chisel
+      two-runner
+      komodo-core      chisel
       socksd
 
       # Host-specific
@@ -28,6 +28,10 @@
       # Identity + VPS tuning
       ({config, ...}: {
         hostname = "slayer";
+
+        # Slayer hosts the :6400 Dispatch gateway itself; it only needs the
+        # trinity-gateway runner (two-runner-2), not the primary instance.
+        services.two-runner.primary.enable = false;
 
         monitoring.client.lokiUrl = "http://100.64.0.14:3100/loki/api/v1/push";
 
@@ -50,16 +54,25 @@
           group = config.services.nginx.group;
         };
 
-        # Wildcard cert for TwoPager sites (*.pages.unpatch.io, SITES_DOMAIN).
-        # Cloudflare Universal SSL only covers one level (*.unpatch.io), so the
-        # DNS record is grey-cloud and nginx terminates TLS with this cert.
-        # Uses its own token (cloudflare-dns-token-unpatch): the twodb.io token
-        # has no access to the unpatch.io zone.
-        security.acme.certs."pages.unpatch.io" = {
-          domain = "*.pages.unpatch.io";
-          extraDomainNames = [ "pages.unpatch.io" ];
+        # Wildcard cert for the unpatch.io zone: the apex, *.unpatch.io and
+        # *.pages.unpatch.io (TwoDB Console on trinity, vhost below).
+        # Cloudflare Universal SSL only covers one level (*.unpatch.io), so
+        # *.pages.unpatch.io needs its own cert and the DNS records are
+        # grey-cloud, with nginx terminating TLS. Uses its own token
+        # (cloudflare-dns-token-unpatch): the twodb.io token has no access to
+        # the unpatch.io zone.
+        security.acme.certs."unpatch.io" = {
+          domain = "*.unpatch.io";
+          extraDomainNames = [
+            "unpatch.io"
+            "*.pages.unpatch.io"
+            "pages.unpatch.io"
+          ];
           dnsProvider = "cloudflare";
           environmentFile = config.age.secrets.cloudflare-dns-token-unpatch.path;
+          # Check propagation against a public resolver; slayer's local
+          # systemd-resolved (127.0.0.53) never saw the _acme-challenge TXT.
+          dnsResolver = "1.1.1.1:53";
           group = config.services.nginx.group;
         };
 
@@ -103,19 +116,45 @@
           };
         };
 
-        # TwoPager static sites: <slug>.pages.unpatch.io -> gateway catch-all
-        # (Host must pass through unchanged so TwoPager can pick the site).
-        services.nginx.virtualHosts."pages.unpatch.io" = {
-          serverAliases = [ "*.pages.unpatch.io" ];
+        # TwoDB Console on trinity: unpatch.io, *.unpatch.io and
+        # *.pages.unpatch.io -> http://trinity.lan.nb:6422 over the NetBird
+        # mesh. Host is passed through unchanged — the console is configured
+        # for twodb.unpatch.io and may route subdomains itself.
+        #
+        # `proxy_pass` uses a VARIABLE so nginx resolves trinity.lan.nb at
+        # request time through `services.nginx.resolver` (the NetBird mesh
+        # DNS), instead of once at startup via the system resolver. That
+        # matters here: the name has both an A (100.69.180.246, reachable) and
+        # a dead IPv6 ULA record, and a static proxy_pass would pin whichever
+        # it happened to load first. With a variable nginx tries all
+        # addresses and skips the unreachable one.
+        services.nginx.resolver.addresses = [
+          "100.69.219.240:53"
+          "[fd2b:d02c:977e:54a9:1b29:c967:94a3:fde]:53"
+        ];
+        services.nginx.resolver.valid = "60s";
+
+        services.nginx.virtualHosts."unpatch.io" = {
+          serverAliases = [
+            "*.unpatch.io"
+            "*.pages.unpatch.io"
+            "pages.unpatch.io"
+          ];
           forceSSL = true;
-          useACMEHost = "pages.unpatch.io";
+          useACMEHost = "unpatch.io";
           locations."/" = {
-            proxyPass = "http://127.0.0.1:6400";
+            # Variable (not a literal host) so nginx resolves trinity.lan.nb
+            # per request through the resolver above.
+            proxyPass = "$trinity_upstream";
+            proxyWebsockets = true;
             extraConfig = ''
+              set $trinity_upstream http://trinity.lan.nb:6422;
               proxy_set_header Host $host;
               proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
               proxy_set_header X-Forwarded-Host $host;
               proxy_set_header X-Forwarded-Proto https;
+              proxy_read_timeout 86400s;
+              proxy_send_timeout 86400s;
               client_max_body_size 4096m;
               proxy_request_buffering off;
             '';
