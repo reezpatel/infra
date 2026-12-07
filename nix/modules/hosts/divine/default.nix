@@ -38,6 +38,12 @@
         nvidiaGpu.enableCuda = true;
         # Host Firecracker microvms for Dispatch (kvm-amd loaded in hardware config).
         services.two-runner.microvm = true;
+        # AI pipelines for Dispatch/Toolkit; gpu = true exposes the NVIDIA driver so whisper runs on CUDA.
+        services.two-runner.pipelines = {
+          enable = true;
+          gpu = true;
+          concurrency = 1;
+        };
         # Vite dev-server defaults (5173 + --port increments) + a broad dev
         # range, opened on the LAN NICs only. Interface globs use IPTABLES
         # syntax — trailing '+' (enp+/wlp+), NOT '*' (which is matched

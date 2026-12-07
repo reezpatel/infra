@@ -41,11 +41,25 @@
         # `useACMEHost = "twodb.io"`. (security.acme.acceptTerms/defaults.email
         # come from the netbird-server module.)
         age.secrets.cloudflare-dns-token.file = ../../../../secerts/cloudflare-dns-token.age;
+        age.secrets.cloudflare-dns-token-unpatch.file = ../../../../secerts/cloudflare-dns-token-unpatch.age;
         security.acme.certs."twodb.io" = {
           domain = "*.twodb.io";
           extraDomainNames = [ "twodb.io" ];
           dnsProvider = "cloudflare";
           environmentFile = config.age.secrets.cloudflare-dns-token.path;
+          group = config.services.nginx.group;
+        };
+
+        # Wildcard cert for TwoPager sites (*.pages.unpatch.io, SITES_DOMAIN).
+        # Cloudflare Universal SSL only covers one level (*.unpatch.io), so the
+        # DNS record is grey-cloud and nginx terminates TLS with this cert.
+        # Uses its own token (cloudflare-dns-token-unpatch): the twodb.io token
+        # has no access to the unpatch.io zone.
+        security.acme.certs."pages.unpatch.io" = {
+          domain = "*.pages.unpatch.io";
+          extraDomainNames = [ "pages.unpatch.io" ];
+          dnsProvider = "cloudflare";
+          environmentFile = config.age.secrets.cloudflare-dns-token-unpatch.path;
           group = config.services.nginx.group;
         };
 
@@ -85,6 +99,25 @@
               proxy_set_header X-Forwarded-Proto https;
               proxy_read_timeout 86400s;
               proxy_send_timeout 86400s;
+            '';
+          };
+        };
+
+        # TwoPager static sites: <slug>.pages.unpatch.io -> gateway catch-all
+        # (Host must pass through unchanged so TwoPager can pick the site).
+        services.nginx.virtualHosts."pages.unpatch.io" = {
+          serverAliases = [ "*.pages.unpatch.io" ];
+          forceSSL = true;
+          useACMEHost = "pages.unpatch.io";
+          locations."/" = {
+            proxyPass = "http://127.0.0.1:6400";
+            extraConfig = ''
+              proxy_set_header Host $host;
+              proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+              proxy_set_header X-Forwarded-Host $host;
+              proxy_set_header X-Forwarded-Proto https;
+              client_max_body_size 4096m;
+              proxy_request_buffering off;
             '';
           };
         };

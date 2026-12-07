@@ -1208,11 +1208,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1794838490,
-        "narHash": "sha256-qmEDueNr5aiqzHd6bcEdsFtrcH2oV4cGZKKTGtNHsPA=",
+        "lastModified": 1795975543,
+        "narHash": "sha256-086aLBsvclnb+wy7PcX9f7z2d1Fzd1ZhIkdQ9rsB1UU=",
         "owner": "reezpatel",
         "repo": "twodb",
-        "rev": "7136553a616cdcdd03a1fd85e2d1dbfcf0746e2f",
+        "rev": "0ddf4d62ea587635b8b4753aa0b0ec929d21b47b",
         "type": "github"
       },
       "original": {

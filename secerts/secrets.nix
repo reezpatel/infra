@@ -91,6 +91,14 @@ in
     slayer
   ];
 
+  # Cloudflare API token (Zone.DNS edit on unpatch.io) for the
+  # *.pages.unpatch.io wildcard cert (lego DNS-01) on slayer — TwoPager sites
+  # (SITES_DOMAIN). Content: CF_DNS_API_TOKEN=<token>
+  "cloudflare-dns-token-unpatch.age".publicKeys = [
+    user1
+    slayer
+  ];
+
   # Komodo Core initial admin password — consumed only on slayer via
   # KOMODO_INIT_ADMIN_PASSWORD_FILE; used once at startup to create the
   # admin user while the users collection is empty (a no-op afterwards).

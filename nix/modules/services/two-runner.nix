@@ -69,6 +69,10 @@
         # `two-runner` user.
         user = config.username;
         group = "users";
+        # Running as the login user: give HOME (and so every dispatched
+        # command) the real home, not the stateDir sandbox — dotfiles,
+        # ~/.ssh, nix profiles. Requires twodb >= v0.9.18.
+        homeDir = "/home/${config.username}";
       };
 
       # microvm.enable (host sets `microvm = true;`): the upstream module now
@@ -76,8 +80,14 @@
       # and adds the kvm group to its own user. We run as the primary user, so
       # grant /dev/kvm to that user ourselves, and keep firecracker on the
       # system PATH for manual debugging.
+      #
+      # The runner also executes Dispatch commands as this user, so it needs the
+      # docker group to use `docker` (e.g. the Toolkit Browserless connector
+      # runs a container on the runner). dockerd itself comes from the `server`
+      # aspect / host config; the group is only granted when it is enabled.
       users.users.${config.username}.extraGroups =
-        lib.mkIf config.services.two-runner.microvm.enable [ "kvm" ];
+        lib.optional config.services.two-runner.microvm.enable "kvm"
+        ++ lib.optional config.virtualisation.docker.enable "docker";
       environment.systemPackages =
         lib.mkIf config.services.two-runner.microvm.enable [ config.services.two-runner.microvm.firecracker ];
     };
@@ -110,6 +120,7 @@
         enrollTokenFile = config.age.secrets.twodb-enroll.path;
         user = config.username;
         # Default /var/lib/two-runner is unusual on macOS.
+        homeDir = "/Users/${config.username}";
         stateDir = "/Users/${config.username}/.two-runner";
       };
 
