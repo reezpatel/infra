@@ -54,8 +54,13 @@
           group = config.services.nginx.group;
         };
 
-        # Wildcard cert for the unpatch.io zone: the apex, *.unpatch.io and
-        # *.pages.unpatch.io (TwoDB Console on trinity, vhost below).
+        # Wildcard cert for the unpatch.io zone: *.unpatch.io (which also
+        # covers the apex's subdomains incl. pages.unpatch.io) plus the apex
+        # and *.pages.unpatch.io (TwoDB Console on trinity, vhost below).
+        # NOTE: no bare "pages.unpatch.io" here — *.unpatch.io already covers
+        # it, and Let's Encrypt rejects an order that lists both ("Domain
+        # name "pages.unpatch.io" is redundant with a wildcard domain in the
+        # same request").
         # Cloudflare Universal SSL only covers one level (*.unpatch.io), so
         # *.pages.unpatch.io needs its own cert and the DNS records are
         # grey-cloud, with nginx terminating TLS. Uses its own token
@@ -66,7 +71,6 @@
           extraDomainNames = [
             "unpatch.io"
             "*.pages.unpatch.io"
-            "pages.unpatch.io"
           ];
           dnsProvider = "cloudflare";
           environmentFile = config.age.secrets.cloudflare-dns-token-unpatch.path;
