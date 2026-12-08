@@ -118,6 +118,11 @@
       url = "github:schembriaiden/helium-browser-nix-flake";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+
+    # Linear CLI (unofficial, Rust — schpet/linear-cli). Tracks main on
+    # purpose: it's a fast-moving tool and the flake's only consumer is the
+    # `linear` binary. Not in nixpkgs. Bump: nix flake lock --update-input linear-cli
+    linear-cli.url = "github:schpet/linear-cli";
   };
 
   outputs =

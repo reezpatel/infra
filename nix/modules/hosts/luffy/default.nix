@@ -29,6 +29,9 @@
 
           environment.systemPackages = with pkgs; [
             codecov-cli
+            # Linear CLI (schpet/linear-cli, Rust) — not in nixpkgs, consumed
+            # from its own flake; see inputs.linear-cli in flake.nix.
+            inputs.linear-cli.packages.${pkgs.stdenv.hostPlatform.system}.linear
           ];
 
           home-manager.users.${config.username} = {...}: {
