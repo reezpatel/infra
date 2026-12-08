@@ -6,10 +6,12 @@
       src = pkgs.fetchFromGitHub {
         owner = "jaclu";
         repo = "tmux-menus";
-        # Tracks main (moving branch); the fixed-output hash must be updated
-        # whenever upstream moves.
-        rev = "main";
-        hash = "sha256-3Q06pQ+17dkms4XYYyYQR8JTVlkc62th05kN0NZwCHY=";
+        # Pinned to an exact commit (previously rev = "main", which broke the
+        # build on every upstream push). To update: check the new HEAD with
+        #   git ls-remote https://github.com/jaclu/tmux-menus refs/heads/main
+        # set rev, then take the hash from the build error (or nix-prefetch-git).
+        rev = "1943234dcb00b70595dc5662b70651896aa8823e";
+        hash = "sha256-zm5qPZZummJaeSady3Ysntz3iilWH0aNjmEB1gEAiy8=";
       };
     };
     power-zoom = pkgs.tmuxPlugins.mkTmuxPlugin {
@@ -18,10 +20,9 @@
       src = pkgs.fetchFromGitHub {
         owner = "jaclu";
         repo = "tmux-power-zoom";
-        # Tracks main (moving branch); the fixed-output hash must be updated
-        # whenever upstream moves.
-        rev = "main";
-        hash = "sha256-fpsCR0TciaVB5NKFgVKpBFaPdr38b2r6QCh8P3hdXUg=";
+        # Pinned to an exact commit — see tmux-menus above for how to bump.
+        rev = "12057b7a6ad6f1cdee5758f1cd12949d77ba0b5c";
+        hash = "sha256-0QAUJpbvMHShzimmT/P7cvkTciryi0ULkux82vcbKj4=";
       };
     };
   in {
