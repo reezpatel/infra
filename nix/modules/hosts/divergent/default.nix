@@ -28,6 +28,15 @@
         {
           hostname = "divergent";
 
+          # Isolated Browser MCP browsers on the trinity-gateway runner.
+          # Linux gives every space a private Xvfb/openbox desktop and a
+          # loopback-only noVNC viewer in the Toolkit UI. No full desktop
+          # session needs to run on this headless server.
+          services.two-runner.browsers = {
+            enable = true;
+            browserPackage = inputs.helium.packages.${pkgs.stdenv.hostPlatform.system}.helium;
+          };
+
           # LIO target config (generated via targetcli, edit + saveconfig to extend)
           # All fileio backstores live under /workspace/iscsi — don't start the
           # target when the data disk isn't mounted (dead USB enclosure would

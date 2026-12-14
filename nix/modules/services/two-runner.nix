@@ -59,17 +59,34 @@
 
       # Chrome-per-space for the Toolkit "Chrome host" connector (two-runner's
       # --browsers capability). Applies to two-runner-2 (the trinity gateway).
-      options.services.two-runner.browsers.enable = lib.mkOption {
-        type = lib.types.bool;
-        default = false;
-        description = ''
-          Let two-runner-2 host one headed Chromium per TwoDB space (Xvfb,
-          openbox, x11vnc and noVNC for take-over, Browser MCP via Node).
-          Needs roughly 1 GB RAM per active space.
-        '';
+      options.services.two-runner.browsers = {
+        enable = lib.mkOption {
+          type = lib.types.bool;
+          default = false;
+          description = ''
+            Let two-runner-2 host one headed Chromium-compatible browser per
+            TwoDB space (Xvfb, openbox, x11vnc and noVNC for take-over,
+            Browser MCP via Node). Needs roughly 1 GB RAM per active space.
+          '';
+        };
+        browserPackage = lib.mkOption {
+          type = lib.types.package;
+          default = pkgs.chromium;
+          defaultText = lib.literalExpression "pkgs.chromium";
+          description = ''
+            Browser used for isolated TwoDB spaces. Chromium is the default;
+            Helium also supports unpacked extensions and Browser MCP pairing.
+            Branded Google Chrome 137+ does not support --load-extension.
+          '';
+        };
       };
 
       config = {
+        # Keep the selected browser available to the user as well as in the
+        # runner's private service PATH (including its desktop launcher).
+        environment.systemPackages = lib.optional config.services.two-runner.browsers.enable
+          config.services.two-runner.browsers.browserPackage;
+
         # Root-owned (agenix default): the units read them via systemd
         # LoadCredential, so no chown to the service user is needed.
         age.secrets.twodb-enroll = lib.mkIf config.services.two-runner.primary.enable {
@@ -128,7 +145,7 @@
               git
             ]
             ++ lib.optionals config.services.two-runner.browsers.enable [
-              chromium
+              config.services.two-runner.browsers.browserPackage
               nodejs_24
               xorg-server # Xvfb
               openbox
@@ -141,6 +158,7 @@
           }
           // lib.optionalAttrs config.services.two-runner.browsers.enable {
             TWO_RUNNER_BROWSERS = "true";
+            TWO_RUNNER_BROWSER_BIN = lib.getExe config.services.two-runner.browsers.browserPackage;
             TWO_RUNNER_NOVNC_DIR = "${pkgs.novnc}/share/webapps/novnc";
           };
           serviceConfig = {
@@ -220,8 +238,8 @@
                 {
                   TWO_RUNNER_BROWSERS = "true";
                 }
-                // lib.optionalAttrs (browsers.chromiumBin != null) {
-                  TWO_RUNNER_BROWSER_BIN = browsers.chromiumBin;
+                // lib.optionalAttrs (browsers.browserPackage != null) {
+                  TWO_RUNNER_BROWSER_BIN = lib.getExe browsers.browserPackage;
                 }
               )
               // {
@@ -264,11 +282,15 @@
         inputs.twodb.darwinModules.two-runner
         ({ lib, ... }: {
           options.services.two-runner.browsers = {
-            enable = lib.mkEnableOption "Chrome per TwoDB space on two-runner-2";
-            chromiumBin = lib.mkOption {
-              type = lib.types.nullOr lib.types.str;
+            enable = lib.mkEnableOption "one browser per TwoDB space on two-runner-2";
+            browserPackage = lib.mkOption {
+              type = lib.types.nullOr lib.types.package;
               default = null;
-              description = "Chromium binary for browser instances (TWO_RUNNER_BROWSER_BIN).";
+              description = ''
+                Chromium-compatible browser for isolated spaces (for example,
+                inputs.helium.packages.aarch64-darwin.helium). Must support
+                --load-extension; branded Google Chrome 137+ does not.
+              '';
             };
           };
         })
@@ -277,7 +299,8 @@
       # Chrome-per-space (Toolkit "Chrome host"). EXPERIMENTAL on macOS: the
       # browser runs in the logged-in GUI session, so it works only while the
       # Mac is awake and logged in. Branded Chrome 137+ cannot load the Browser
-      # MCP extension; point chromiumBin at a Chromium build that can.
+      # MCP extension; use browserPackage = inputs.helium... (or another
+      # Chromium build that can). The package is also installed in Nix Apps.
 
       # No LoadCredential on launchd: the daemon reads the file directly as
       # its UserName, so the secret must be owned by that user.
@@ -291,6 +314,13 @@
         owner = config.username;
         mode = "0400";
       };
+
+      assertions = [{
+        assertion = !browsers.enable || browsers.browserPackage != null;
+        message = "services.two-runner.browsers.browserPackage must be set on macOS (e.g. Helium)";
+      }];
+
+      environment.systemPackages = lib.optional (browsers.enable && browsers.browserPackage != null) browsers.browserPackage;
 
       services.two-runner = {
         enable = true;
