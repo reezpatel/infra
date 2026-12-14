@@ -22,6 +22,13 @@
         }: {
           hostname = "luffy";
 
+          # Browser MCP on two-runner-2. Experimental on macOS: Helium runs
+          # in the logged-in GUI session and Screen Sharing provides takeover.
+          services.two-runner.browsers = {
+            enable = true;
+            browserPackage = inputs.helium.packages.${pkgs.stdenv.hostPlatform.system}.helium;
+          };
+
           environment.variables = {
             OLLAMA_HOST = "192.168.2.5";
             OPENCODE_DISABLE_CLAUDE_CODE = "1";
