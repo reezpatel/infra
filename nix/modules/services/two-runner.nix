@@ -57,6 +57,18 @@
         '';
       };
 
+      # Chrome-per-space for the Toolkit "Chrome host" connector (two-runner's
+      # --browsers capability). Applies to two-runner-2 (the trinity gateway).
+      options.services.two-runner.browsers.enable = lib.mkOption {
+        type = lib.types.bool;
+        default = false;
+        description = ''
+          Let two-runner-2 host one headed Chromium per TwoDB space (Xvfb,
+          openbox, x11vnc and noVNC for take-over, Browser MCP via Node).
+          Needs roughly 1 GB RAM per active space.
+        '';
+      };
+
       config = {
         # Root-owned (agenix default): the units read them via systemd
         # LoadCredential, so no chown to the service user is needed.
@@ -109,8 +121,23 @@
           gnugrep
           gnused
           git
+        ]
+        ++ lib.optionals config.services.two-runner.browsers.enable [
+          chromium
+          nodejs_24
+          xorg-server # Xvfb
+          openbox
+          x11vnc
+          python3Packages.websockify
+          novnc
         ];
-        environment.HOME = "/home/${config.username}";
+        environment = {
+          HOME = "/home/${config.username}";
+        }
+        // lib.optionalAttrs config.services.two-runner.browsers.enable {
+          TWO_RUNNER_BROWSERS = "true";
+          TWO_RUNNER_NOVNC_DIR = "${pkgs.novnc}/share/webapps/novnc";
+        };
         serviceConfig = {
           ExecStart = lib.escapeShellArgs [
             "${config.services.two-runner.package}/bin/two-runner"
@@ -134,8 +161,8 @@
       };
 
       # The runner executes Dispatch commands as the primary user, so it needs
-      # the docker group to use `docker` (e.g. the Toolkit Browserless
-      # connector runs a container on the runner). dockerd itself comes from
+      # the docker group to use `docker` (e.g. the Toolkit doc-converter connector
+      # runs a container on the runner). dockerd itself comes from
       # the `server` aspect / host config; the group is only granted when it
       # is enabled. (Applies to both instances — same user.)
       users.users.${config.username}.extraGroups = lib.optional config.virtualisation.docker.enable "docker";
