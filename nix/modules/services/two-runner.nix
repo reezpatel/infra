@@ -57,6 +57,18 @@
         '';
       };
 
+      # Chrome-per-space for the Toolkit "Chrome host" connector (two-runner's
+      # --browsers capability). Applies to two-runner-2 (the trinity gateway).
+      options.services.two-runner.browsers.enable = lib.mkOption {
+        type = lib.types.bool;
+        default = false;
+        description = ''
+          Let two-runner-2 host one headed Chromium per TwoDB space (Xvfb,
+          openbox, x11vnc and noVNC for take-over, Browser MCP via Node).
+          Needs roughly 1 GB RAM per active space.
+        '';
+      };
+
       config = {
         # Root-owned (agenix default): the units read them via systemd
         # LoadCredential, so no chown to the service user is needed.
@@ -94,51 +106,72 @@
           homeDir = "/home/${config.username}";
         };
 
-      # Instance 2 — same everything, different gateway/token/state. Runs as
-      # a second systemd unit cloned from upstream's, because the upstream
-      # module only defines `services.two-runner`.
-      systemd.services.two-runner-2 = {
-        description = "TwoDB Dispatch runner (trinity gateway)";
-        wantedBy = [ "multi-user.target" ];
-        after = [ "network-online.target" "netbird-default.service" ];
-        wants = [ "network-online.target" ];
-        path = with pkgs; [
-          bashInteractive
-          coreutils
-          findutils
-          gnugrep
-          gnused
-          git
-        ];
-        environment.HOME = "/home/${config.username}";
-        serviceConfig = {
-          ExecStart = lib.escapeShellArgs [
-            "${config.services.two-runner.package}/bin/two-runner"
-            "--gateway"
-            "http://trinity.lan.nb:6422"
-            "--name"
-            config.networking.hostName
-            "--state"
-            "/var/lib/two-runner-2"
-            "--enroll-file"
-            "%d/enroll"
+        # Instance 2 — same everything, different gateway/token/state. Runs as
+        # a second systemd unit cloned from upstream's, because the upstream
+        # module only defines `services.two-runner`.
+        systemd.services.two-runner-2 = {
+          description = "TwoDB Dispatch runner (trinity gateway)";
+          wantedBy = [ "multi-user.target" ];
+          after = [
+            "network-online.target"
+            "netbird-default.service"
           ];
-          LoadCredential = "enroll:${toString config.age.secrets.twodb-enroll-2.path}";
-          User = config.username;
-          Group = "users";
-          StateDirectory = "two-runner-2";
-          StateDirectoryMode = "0700";
-          Restart = "always";
-          RestartSec = "5s";
+          wants = [ "network-online.target" ];
+          path =
+            with pkgs;
+            [
+              bashInteractive
+              coreutils
+              findutils
+              gnugrep
+              gnused
+              git
+            ]
+            ++ lib.optionals config.services.two-runner.browsers.enable [
+              chromium
+              nodejs_24
+              xorg-server # Xvfb
+              openbox
+              x11vnc
+              python3Packages.websockify
+              novnc
+            ];
+          environment = {
+            HOME = "/home/${config.username}";
+          }
+          // lib.optionalAttrs config.services.two-runner.browsers.enable {
+            TWO_RUNNER_BROWSERS = "true";
+            TWO_RUNNER_NOVNC_DIR = "${pkgs.novnc}/share/webapps/novnc";
+          };
+          serviceConfig = {
+            ExecStart = lib.escapeShellArgs [
+              "${config.services.two-runner.package}/bin/two-runner"
+              "--gateway"
+              "http://trinity.lan.nb:6422"
+              "--name"
+              config.networking.hostName
+              "--state"
+              "/var/lib/two-runner-2"
+              "--enroll-file"
+              "%d/enroll"
+            ];
+            LoadCredential = "enroll:${toString config.age.secrets.twodb-enroll-2.path}";
+            User = config.username;
+            Group = "users";
+            StateDirectory = "two-runner-2";
+            StateDirectoryMode = "0700";
+            Restart = "always";
+            RestartSec = "5s";
+          };
         };
-      };
 
-      # The runner executes Dispatch commands as the primary user, so it needs
-      # the docker group to use `docker` (e.g. the Toolkit Browserless
-      # connector runs a container on the runner). dockerd itself comes from
-      # the `server` aspect / host config; the group is only granted when it
-      # is enabled. (Applies to both instances — same user.)
-      users.users.${config.username}.extraGroups = lib.optional config.virtualisation.docker.enable "docker";
+        # The runner executes Dispatch commands as the primary user, so it needs
+        # the docker group to use `docker` (e.g. the Toolkit doc-converter connector
+        # runs a container on the runner). dockerd itself comes from
+        # the `server` aspect / host config; the group is only granted when it
+        # is enabled. (Applies to both instances — same user.)
+        users.users.${config.username}.extraGroups =
+          lib.optional config.virtualisation.docker.enable "docker";
       };
     };
 
@@ -151,6 +184,7 @@
     }:
     let
       cfg = config.services.two-runner;
+      browsers = config.services.two-runner.browsers;
       # Instance 2 — trinity gateway, own state dir + token.
       stateDir2 = "/Users/${config.username}/.two-runner-2";
 
@@ -162,6 +196,7 @@
           gateway,
           stateDir,
           enrollFile,
+          withBrowsers ? false,
         }:
         {
           serviceConfig = {
@@ -180,32 +215,42 @@
               (toString enrollFile)
             ]
             ++ cfg.extraArgs;
-            EnvironmentVariables = {
-              # Real $HOME is kept (upstream points it at stateDir) so tools
-              # find ~/.config/gh, ~/.gitconfig, the keychain, etc.
-              PATH = lib.concatStringsSep ":" [
-                (lib.makeBinPath (
-                  with pkgs;
-                  [
-                    bashInteractive
-                    coreutils
-                    findutils
-                    gnugrep
-                    gnused
-                    git
-                  ]
-                  ++ cfg.extraPackages
-                ))
-                "/etc/profiles/per-user/${config.username}/bin"
-                "/run/current-system/sw/bin"
-                "/opt/homebrew/bin"
-                "/usr/local/bin"
-                "/usr/bin"
-                "/bin"
-                "/usr/sbin"
-                "/sbin"
-              ];
-            };
+            EnvironmentVariables =
+              lib.optionalAttrs withBrowsers (
+                {
+                  TWO_RUNNER_BROWSERS = "true";
+                }
+                // lib.optionalAttrs (browsers.chromiumBin != null) {
+                  TWO_RUNNER_BROWSER_BIN = browsers.chromiumBin;
+                }
+              )
+              // {
+                # Real $HOME is kept (upstream points it at stateDir) so tools
+                # find ~/.config/gh, ~/.gitconfig, the keychain, etc.
+                PATH = lib.concatStringsSep ":" [
+                  (lib.makeBinPath (
+                    with pkgs;
+                    [
+                      bashInteractive
+                      coreutils
+                      findutils
+                      gnugrep
+                      gnused
+                      git
+                    ]
+                    ++ cfg.extraPackages
+                    ++ lib.optionals withBrowsers [ nodejs_24 ]
+                  ))
+                  "/etc/profiles/per-user/${config.username}/bin"
+                  "/run/current-system/sw/bin"
+                  "/opt/homebrew/bin"
+                  "/usr/local/bin"
+                  "/usr/bin"
+                  "/bin"
+                  "/usr/sbin"
+                  "/sbin"
+                ];
+              };
             RunAtLoad = true;
             KeepAlive = true;
             # stateDir is user-owned 0700 (see activation script below).
@@ -215,7 +260,24 @@
         };
     in
     {
-      imports = [ inputs.twodb.darwinModules.two-runner ];
+      imports = [
+        inputs.twodb.darwinModules.two-runner
+        ({ lib, ... }: {
+          options.services.two-runner.browsers = {
+            enable = lib.mkEnableOption "Chrome per TwoDB space on two-runner-2";
+            chromiumBin = lib.mkOption {
+              type = lib.types.nullOr lib.types.str;
+              default = null;
+              description = "Chromium binary for browser instances (TWO_RUNNER_BROWSER_BIN).";
+            };
+          };
+        })
+      ];
+
+      # Chrome-per-space (Toolkit "Chrome host"). EXPERIMENTAL on macOS: the
+      # browser runs in the logged-in GUI session, so it works only while the
+      # Mac is awake and logged in. Branded Chrome 137+ cannot load the Browser
+      # MCP extension; point chromiumBin at a Chromium build that can.
 
       # No LoadCredential on launchd: the daemon reads the file directly as
       # its UserName, so the secret must be owned by that user.
@@ -271,6 +333,7 @@
         label = "dev.twodb.two-runner-2";
         gateway = "http://trinity.lan.nb:6422";
         stateDir = stateDir2;
+        withBrowsers = browsers.enable;
         enrollFile = config.age.secrets.twodb-enroll-2.path;
       };
 

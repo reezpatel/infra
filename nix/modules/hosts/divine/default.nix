@@ -35,6 +35,8 @@
           })
         ];
         hostname = "divine";
+        # Chrome-per-space for the Toolkit Chrome host connector (runs on two-runner-2).
+        services.two-runner.browsers.enable = true;
         nvidiaGpu.enableCuda = true;
         # AI pipelines for Dispatch/Toolkit; gpu = true exposes the NVIDIA driver so whisper runs on CUDA.
         services.two-runner.pipelines = {
