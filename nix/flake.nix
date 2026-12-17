@@ -70,6 +70,14 @@
     # ours would change the derivation hash and force a from-source Rust build.
     moon.url = "github:moonrepo/moon";
 
+    # Prebuilt upstream Rust toolchains (`rust-bin`) with extra std targets
+    # (aarch64/armv7/i686/x86_64-linux-android) — nixpkgs' own rustc only
+    # ships std for its host target. Pinned to the rev moon already locks.
+    rust-overlay = {
+      url = "github:oxalica/rust-overlay/7470661ba2b51156048af08464b82020223dc942";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
+
     noctalia = {
       url = "github:noctalia-dev/noctalia";
       inputs.nixpkgs.follows = "nixpkgs";
