@@ -12,6 +12,7 @@
     modules = with self.modules.nixos; [
       workstation
       samba
+      android
       twodb-runner
       two-runner
 
