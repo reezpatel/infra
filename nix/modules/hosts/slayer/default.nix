@@ -138,6 +138,31 @@
         ];
         services.nginx.resolver.valid = "60s";
 
+        # RustFS (trinity's S3) as s3.unpatch.io -> http://trinity.lan.nb:9000.
+        # Path-style addressing (https://s3.unpatch.io/<bucket>/<key>), Host
+        # preserved unchanged (SigV4 signs the Host header), body streaming
+        # unbuffered so large PUTs go straight through to RustFS.
+        #
+        # Exact server_name wins over the `*.unpatch.io` wildcard below, so
+        # S3 traffic never touches the console.
+        services.nginx.virtualHosts."s3.unpatch.io" = {
+          forceSSL = true;
+          useACMEHost = "unpatch.io";
+          locations."/" = {
+            proxyPass = "$rustfs_upstream";
+            extraConfig = ''
+              set $rustfs_upstream http://trinity.lan.nb:9000;
+              proxy_set_header Host $host;
+              proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+              proxy_set_header X-Forwarded-Proto https;
+              proxy_read_timeout 86400s;
+              proxy_send_timeout 86400s;
+              client_max_body_size 4096m;
+              proxy_request_buffering off;
+            '';
+          };
+        };
+
         services.nginx.virtualHosts."unpatch.io" = {
           serverAliases = [
             "*.unpatch.io"
