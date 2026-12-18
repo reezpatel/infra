@@ -22,6 +22,7 @@
       (
         {
           config,
+          lib,
           pkgs,
           ...
         }:
@@ -29,12 +30,136 @@
           hostname = "divergent";
 
           # Isolated Browser MCP browsers on the trinity-gateway runner.
-          # Linux gives every space a private Xvfb/openbox desktop and a
-          # loopback-only noVNC viewer in the Toolkit UI. No full desktop
-          # session needs to run on this headless server.
+          # Each Toolkit space keeps its private Xvfb/openbox desktop and
+          # loopback-only noVNC viewer, separate from the desktop below.
           services.two-runner.browsers = {
             enable = true;
             browserPackage = inputs.helium.packages.${pkgs.stdenv.hostPlatform.system}.helium;
+          };
+
+          # A separate, full remote desktop for interactive use. Xfce provides
+          # the session environment; Xvnc keeps it independent of the physical
+          # console and of Toolkit browser displays. Nothing listens on the LAN:
+          # reach noVNC through `ssh -L 6080:127.0.0.1:6080 -p 7272
+          # reezpatel@192.168.2.7`, then open http://localhost:6080/vnc.html.
+          # SSH protects the session, so VNC itself needs no shared password.
+          services.xserver = {
+            enable = true;
+            autorun = false;
+            displayManager.lightdm.enable = false;
+            desktopManager.xfce.enable = true;
+          };
+          services.displayManager.enable = true;
+
+          systemd.services.divergent-desktop =
+            let
+              xfceSession = lib.findFirst (
+                package: lib.elem "xfce" package.providedSessions
+              ) (throw "The Xfce session is not enabled") config.services.displayManager.sessionPackages;
+              xfceExec = lib.removePrefix "Exec=" (
+                lib.findFirst (line: lib.hasPrefix "Exec=" line) (throw "The Xfce session has no Exec command") (
+                  lib.splitString "\n" (builtins.readFile "${xfceSession}/share/xsessions/xfce.desktop")
+                )
+              );
+              session = pkgs.writeShellApplication {
+                name = "divergent-desktop-session";
+                runtimeInputs = with pkgs; [
+                  dbus
+                  procps
+                  systemd
+                  tigervnc
+                  util-linux
+                  xauth
+                  xrdb
+                  xset
+                ];
+                text = ''
+                  export DISPLAY=:99
+                  export XDG_SESSION_TYPE=x11
+                  export XDG_CURRENT_DESKTOP=XFCE
+                  export DESKTOP_SESSION=xfce
+                  DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$(id -u)/bus"
+                  export DBUS_SESSION_BUS_ADDRESS
+                  export XAUTHORITY=/var/lib/divergent-desktop/xauthority
+
+                  xauth -f "$XAUTHORITY" add :99 . "$(mcookie)"
+                  rm -f /tmp/.X99-lock /tmp/.X11-unix/X99
+                  Xvnc :99 \
+                    -auth "$XAUTHORITY" \
+                    -desktop divergent \
+                    -geometry 1920x1080 \
+                    -depth 24 \
+                    -localhost \
+                    -rfbport 5999 \
+                    -SecurityTypes None \
+                    -AlwaysShared \
+                    -AcceptSetDesktopSize \
+                    -pn &
+                  xvnc_pid=$!
+                  trap 'kill "$xvnc_pid" 2>/dev/null || true' EXIT
+
+                  for _ in $(seq 1 100); do
+                    [ -S /tmp/.X11-unix/X99 ] && break
+                    kill -0 "$xvnc_pid"
+                    sleep 0.1
+                  done
+                  [ -S /tmp/.X11-unix/X99 ]
+
+                  # Use the same wrapper and generated Xfce session as a
+                  # graphical login: full profile resources, D-Bus and
+                  # systemd user-session integration are included.
+                  exec ${config.services.displayManager.sessionData.wrapper} ${xfceExec}
+                '';
+              };
+            in
+            {
+              description = "Divergent Xfce desktop (loopback VNC)";
+              wantedBy = [ "multi-user.target" ];
+              after = [ "systemd-user-sessions.service" ];
+              path = with pkgs; [
+                bashInteractive
+                coreutils
+                dbus
+                procps
+                xauth
+                xorg-server
+              ];
+              serviceConfig = {
+                User = config.username;
+                Group = "users";
+                PAMName = "login";
+                WorkingDirectory = "/home/${config.username}";
+                StateDirectory = "divergent-desktop";
+                StateDirectoryMode = "0700";
+                ExecStartPre = lib.escapeShellArgs [
+                  "${pkgs.bashInteractive}/bin/bash"
+                  "-c"
+                  "${pkgs.xauth}/bin/xauth -f /var/lib/divergent-desktop/xauthority add :99 . $(/run/current-system/sw/bin/mcookie)"
+                ];
+                ExecStart = lib.getExe session;
+                Restart = "always";
+                RestartSec = "5s";
+              };
+            };
+
+          systemd.services.divergent-desktop-web = {
+            description = "noVNC for divergent-desktop (loopback only)";
+            wantedBy = [ "multi-user.target" ];
+            requires = [ "divergent-desktop.service" ];
+            after = [ "divergent-desktop.service" ];
+            serviceConfig = {
+              User = config.username;
+              Group = "users";
+              ExecStart = lib.escapeShellArgs [
+                "${pkgs.python3Packages.websockify}/bin/websockify"
+                "--web"
+                "${pkgs.novnc}/share/webapps/novnc"
+                "127.0.0.1:6080"
+                "127.0.0.1:5999"
+              ];
+              Restart = "always";
+              RestartSec = "5s";
+            };
           };
 
           # LIO target config (generated via targetcli, edit + saveconfig to extend)
