@@ -175,7 +175,9 @@
               proxy_set_header X-Forwarded-Proto https;
               proxy_read_timeout 86400s;
               proxy_send_timeout 86400s;
-              client_max_body_size 4096m;
+              # Matches the console's object backstop (DEFAULT_STORAGE_MAX_OBJECT_BYTES, 20 GiB):
+              # anything the console agrees to presign must also fit through here.
+              client_max_body_size 20480m;
               proxy_request_buffering off;
             '';
           };
