@@ -43,6 +43,40 @@
       pkgs,
       ...
     }:
+    let
+      resolveDesktopPaths =
+        name:
+        let
+          paths =
+            lib.concatMap (
+              profile:
+              map (suffix: profile + suffix) (config.environment.profileRelativeSessionVariables.${name} or [ ])
+            ) config.environment.profiles
+            ++ (lib.toList (config.environment.sessionVariables.${name} or [ ]));
+        in
+        lib.concatStringsSep ":" (
+          map (
+            path:
+            builtins.replaceStrings
+              [
+                "$HOME"
+                "$USER"
+                (builtins.concatStringsSep "" [
+                  "$"
+                  "{"
+                  "XDG_STATE_HOME"
+                  "}"
+                ])
+              ]
+              [
+                "/home/${config.username}"
+                config.username
+                "/home/${config.username}/.local/state"
+              ]
+              path
+          ) paths
+        );
+    in
     {
       imports = [ inputs.twodb.nixosModules.two-runner ];
 
@@ -84,8 +118,7 @@
       config = {
         # Keep the selected browser available to the user as well as in the
         # runner's private service PATH (including its desktop launcher).
-        environment.systemPackages = lib.optional config.services.two-runner.browsers.enable
-          config.services.two-runner.browsers.browserPackage;
+        environment.systemPackages = lib.optional config.services.two-runner.browsers.enable config.services.two-runner.browsers.browserPackage;
 
         # Root-owned (agenix default): the units read them via systemd
         # LoadCredential, so no chown to the service user is needed.
@@ -155,11 +188,20 @@
             ];
           environment = {
             HOME = "/home/${config.username}";
+            USER = config.username;
+            LOGNAME = config.username;
           }
           // lib.optionalAttrs config.services.two-runner.browsers.enable {
             TWO_RUNNER_BROWSERS = "true";
             TWO_RUNNER_BROWSER_BIN = lib.getExe config.services.two-runner.browsers.browserPackage;
             TWO_RUNNER_NOVNC_DIR = "${pkgs.novnc}/share/webapps/novnc";
+            # Desktop resource paths come from NixOS's configured profiles,
+            # but a non-login systemd unit does not source /etc/profile or PAM.
+            # Expand them here rather than leaving literal $HOME/$USER values.
+            XDG_DATA_DIRS = resolveDesktopPaths "XDG_DATA_DIRS";
+            XDG_CONFIG_DIRS = resolveDesktopPaths "XDG_CONFIG_DIRS";
+            GTK_A11Y = "none";
+            NO_AT_BRIDGE = "1";
           };
           serviceConfig = {
             ExecStart = lib.escapeShellArgs [
@@ -315,12 +357,16 @@
         mode = "0400";
       };
 
-      assertions = [{
-        assertion = !browsers.enable || browsers.browserPackage != null;
-        message = "services.two-runner.browsers.browserPackage must be set on macOS (e.g. Helium)";
-      }];
+      assertions = [
+        {
+          assertion = !browsers.enable || browsers.browserPackage != null;
+          message = "services.two-runner.browsers.browserPackage must be set on macOS (e.g. Helium)";
+        }
+      ];
 
-      environment.systemPackages = lib.optional (browsers.enable && browsers.browserPackage != null) browsers.browserPackage;
+      environment.systemPackages = lib.optional (
+        browsers.enable && browsers.browserPackage != null
+      ) browsers.browserPackage;
 
       services.two-runner = {
         enable = true;
