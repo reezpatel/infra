@@ -19,8 +19,11 @@ NetBird mesh — nothing is exposed publicly except nginx at
 The exact-name nginx vhost `app.twodb.io` lives in the `twodb-server`
 module and its upstream is the `services.twodb-server.publicUpstream`
 option. On **slayer** it is pointed at the **Hub** container
-(`http://127.0.0.1:6531`) — not the legacy twodb-server on 3001, which
-keeps running for mesh/runner traffic. TLS reuses the `*.twodb.io`
+(`http://100.69.219.240:6531` — slayer's NetBird IP; the Komodo Hub-only
+stack binds 6531 to the mesh address, not loopback, so `127.0.0.1:6531`
+is closed and nginx must use the mesh IP) — not the legacy twodb-server
+on 3001, which keeps running for mesh/runner traffic. 6531 is not opened
+on the public NIC; only nginx on 443 reaches it. TLS reuses the `*.twodb.io`
 wildcard ACME cert (`acmeHost = "twodb.io"`), so no per-host cert is
 issued. Host is passed through unchanged and WebSocket upgrades are
 proxied. To fall back to the legacy server, delete the

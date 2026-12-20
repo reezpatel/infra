@@ -33,16 +33,21 @@
         # trinity-gateway runner (two-runner-2), not the primary instance.
         services.two-runner.primary.enable = false;
 
-        # Public edge for app.twodb.io -> the Hub container (127.0.0.1:6531),
-        # not the legacy twodb-server on 3001 (the twodb-server module's
-        # default; it keeps running for mesh/runner traffic on 3001). The
-        # exact-name vhost, Host passthrough and WebSocket upgrade all come
-        # from the twodb-server module; this only repoints the upstream and
-        # reuses the *.twodb.io wildcard cert below instead of a second
-        # per-host ACME order.
+        # Public edge for app.twodb.io -> the Hub container, not the legacy
+        # twodb-server on 3001 (the twodb-server module's default; it keeps
+        # running for mesh/runner traffic on 3001). The exact-name vhost, Host
+        # passthrough and WebSocket upgrade all come from the twodb-server
+        # module; this only repoints the upstream and reuses the *.twodb.io
+        # wildcard cert below instead of a second per-host ACME order.
+        #
+        # The Komodo Hub-only stack binds 6531 to slayer's NetBird IP
+        # (100.69.219.240), NOT loopback, so 127.0.0.1:6531 is closed. A
+        # literal IP needs no `services.nginx.resolver` lookup, unlike the
+        # trinity.lan.nb vhosts below. 6531 itself is NOT opened in the
+        # firewall — the public NIC can't reach it, humans go via nginx 443.
         # NOTE: nginx will 502 until the Hub actually listens on 6531 — deploy
         # this only once the Hub is healthy.
-        services.twodb-server.publicUpstream = "http://127.0.0.1:6531";
+        services.twodb-server.publicUpstream = "http://100.69.219.240:6531";
         services.twodb-server.acmeHost = "twodb.io";
 
         monitoring.client.lokiUrl = "http://100.64.0.14:3100/loki/api/v1/push";

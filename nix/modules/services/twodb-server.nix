@@ -40,8 +40,8 @@
       options.services.twodb-server = {
         # Where nginx sends https://app.twodb.io. Default = this server
         # itself (3001, below). Slayer overrides it to the Hub container
-        # (127.0.0.1:6531) once that is healthy — a one-line, reversible
-        # cutover. Host header is passed through unchanged either way.
+        # once that is healthy — a one-line, reversible cutover. Host header
+        # is passed through unchanged either way.
         publicUpstream = lib.mkOption {
           type = lib.types.str;
           default = "http://127.0.0.1:3001";
