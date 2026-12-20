@@ -33,6 +33,18 @@
         # trinity-gateway runner (two-runner-2), not the primary instance.
         services.two-runner.primary.enable = false;
 
+        # Public edge for app.twodb.io -> the Hub container (127.0.0.1:6531),
+        # not the legacy twodb-server on 3001 (the twodb-server module's
+        # default; it keeps running for mesh/runner traffic on 3001). The
+        # exact-name vhost, Host passthrough and WebSocket upgrade all come
+        # from the twodb-server module; this only repoints the upstream and
+        # reuses the *.twodb.io wildcard cert below instead of a second
+        # per-host ACME order.
+        # NOTE: nginx will 502 until the Hub actually listens on 6531 — deploy
+        # this only once the Hub is healthy.
+        services.twodb-server.publicUpstream = "http://127.0.0.1:6531";
+        services.twodb-server.acmeHost = "twodb.io";
+
         monitoring.client.lokiUrl = "http://100.64.0.14:3100/loki/api/v1/push";
 
         # Scratch space owned by the admin user.
@@ -91,9 +103,10 @@
         ];
 
         # Default catch-all: everything that isn't an explicitly named vhost
-        # (app.twodb.io → twodb-server, nb/id.coupletruffle.com → netbird)
-        # lands here and is proxied to 127.0.0.1:6400. nginx prefers exact
-        # server_name matches, so those three domains keep their routing.
+        # (app.twodb.io → Hub, s3.unpatch.io → RustFS, nb/id.coupletruffle.com
+        # → netbird) lands here and is proxied to 127.0.0.1:6400. nginx
+        # prefers exact server_name matches, so those domains keep their
+        # routing.
         services.nginx.virtualHosts."catch-all" = {
           default = true;
           forceSSL = true;

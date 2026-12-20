@@ -14,6 +14,18 @@ NetBird mesh — nothing is exposed publicly except nginx at
 | Agent binary | `inputs.twodb.packages.<system>.twodb-node` (upstream flake; fixed as of v0.0.9) |
 | Per-host agent tokens | `secerts/twodb-node-token-<host>.age` |
 
+## Public edge (`app.twodb.io`)
+
+The exact-name nginx vhost `app.twodb.io` lives in the `twodb-server`
+module and its upstream is the `services.twodb-server.publicUpstream`
+option. On **slayer** it is pointed at the **Hub** container
+(`http://127.0.0.1:6531`) — not the legacy twodb-server on 3001, which
+keeps running for mesh/runner traffic. TLS reuses the `*.twodb.io`
+wildcard ACME cert (`acmeHost = "twodb.io"`), so no per-host cert is
+issued. Host is passed through unchanged and WebSocket upgrades are
+proxied. To fall back to the legacy server, delete the
+`services.twodb-server.*` overrides in `nix/modules/hosts/slayer/default.nix`.
+
 The agent runs as the primary user (not `DynamicUser`) so code sessions can
 read/write the project tree. `twodb.node.root` sets `TWODB_ROOT`
 (`/workspace` on trinity/divergent, home dir elsewhere).
