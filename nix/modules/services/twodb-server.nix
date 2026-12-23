@@ -7,7 +7,7 @@
   #
   # Exposure:
   #   - Humans: nginx vhost https://app.twodb.io → services.twodb-server.publicUpstream
-  #     (default 127.0.0.1:3001, ACME). Slayer repoints it at the Hub.
+  #     (default 127.0.0.1:3001, ACME). Slayer repoints it at TwoDB v4 (Komodo stack `twodb`).
   #   - Runner agents: NetBird mesh only — port 3001 is opened exclusively on
   #     the nb-default interface, never publicly.
   #
@@ -39,8 +39,8 @@
     {
       options.services.twodb-server = {
         # Where nginx sends https://app.twodb.io. Default = this server
-        # itself (3001, below). Slayer overrides it to the Hub container
-        # once that is healthy — a one-line, reversible cutover. Host header
+        # itself (3001, below). Slayer overrides it to the TwoDB v4
+        # container, a one-line, reversible change. Host header
         # is passed through unchanged either way.
         publicUpstream = lib.mkOption {
           type = lib.types.str;
