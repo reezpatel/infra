@@ -15,10 +15,9 @@
 
       # Services
       postgresql
-      memgraph
-      twodb-server
       two-runner
-      komodo-core      chisel
+      komodo-core
+      chisel
       socksd
 
       # Host-specific
@@ -33,21 +32,32 @@
         # trinity-gateway runner (two-runner-2), not the primary instance.
         services.two-runner.primary.enable = false;
 
-        # Public edge for app.twodb.io -> the TwoDB v4 server, not the legacy
-        # twodb-server on 3001 (the twodb-server module's default; it keeps
-        # running for mesh/runner traffic on 3001). The exact-name vhost, Host
-        # passthrough and WebSocket upgrade all come from the twodb-server
-        # module; this only repoints the upstream and reuses the *.twodb.io
-        # wildcard cert below instead of a second per-host ACME order.
+        # app.twodb.io -> the TwoDB v4 server, the Komodo stack "twodb". It
+        # binds 4000 to slayer's NetBird IP, NOT loopback. 4000 is NOT opened
+        # in the firewall: people come in through nginx on 443. nginx answers
+        # 502 while that stack is stopped.
         #
-        # The Komodo stack "twodb" binds 4000 to slayer's NetBird IP
-        # (100.69.219.240), NOT loopback, so 127.0.0.1:4000 is closed. A
-        # literal IP needs no `services.nginx.resolver` lookup, unlike the
-        # trinity.lan.nb vhosts below. 4000 itself is NOT opened in the
-        # firewall: the public NIC can't reach it, humans go via nginx 443.
-        # NOTE: nginx answers 502 until that stack runs, so deploy it first.
-        services.twodb-server.publicUpstream = "http://100.69.219.240:4000";
-        services.twodb-server.acmeHost = "twodb.io";
+        # The old server (twodb-server on 3001) and its memgraph no longer run
+        # here. Their data is still on disk: postgres database `twodb` and
+        # podman volume `memgraph-data`.
+        services.nginx.virtualHosts."app.twodb.io" = {
+          forceSSL = true;
+          useACMEHost = "twodb.io";
+          locations."/" = {
+            proxyPass = "http://100.69.219.240:4000";
+            proxyWebsockets = true;
+            extraConfig = ''
+              proxy_set_header Host $host;
+              proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+              proxy_set_header X-Forwarded-Host $host;
+              proxy_set_header X-Forwarded-Proto https;
+              proxy_read_timeout 86400s;
+              proxy_send_timeout 86400s;
+              client_max_body_size 4096m;
+              proxy_request_buffering off;
+            '';
+          };
+        };
 
         monitoring.client.lokiUrl = "http://100.64.0.14:3100/loki/api/v1/push";
 

@@ -14,6 +14,10 @@ NetBird mesh — nothing is exposed publicly except nginx at
 | Agent binary | `inputs.twodb.packages.<system>.twodb-node` (upstream flake; fixed as of v0.0.9) |
 | Per-host agent tokens | `secerts/twodb-node-token-<host>.age` |
 
+> **The old server no longer runs on slayer.** `app.twodb.io` is the TwoDB v4
+> server, the Komodo stack `twodb` on `100.69.219.240:4000`; its nginx vhost is in
+> `nix/modules/hosts/slayer/default.nix`. The rest of this page is about the old one.
+
 ## Public edge (`app.twodb.io`)
 
 The exact-name nginx vhost `app.twodb.io` lives in the `twodb-server`
