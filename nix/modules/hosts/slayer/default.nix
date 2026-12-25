@@ -59,6 +59,26 @@
           };
         };
 
+        # calls.twodb.io -> LiveKit, for the calls of Cord. Its container is in
+        # the Komodo stack "twodb", with host networking, and listens for
+        # signalling on 7880 of slayer's NetBird IP only. Sound and picture do
+        # not go through nginx: UDP 7882, or TCP 7881 where UDP is blocked.
+        services.nginx.virtualHosts."calls.twodb.io" = {
+          forceSSL = true;
+          useACMEHost = "twodb.io";
+          locations."/" = {
+            proxyPass = "http://100.69.219.240:7880";
+            proxyWebsockets = true;
+            extraConfig = ''
+              proxy_set_header Host $host;
+              proxy_read_timeout 86400s;
+              proxy_send_timeout 86400s;
+            '';
+          };
+        };
+        networking.firewall.allowedUDPPorts = [ 7882 ];
+        networking.firewall.allowedTCPPorts = [ 7881 ];
+
         monitoring.client.lokiUrl = "http://100.64.0.14:3100/loki/api/v1/push";
 
         # Scratch space owned by the admin user.
