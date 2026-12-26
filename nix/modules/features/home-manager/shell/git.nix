@@ -144,6 +144,10 @@
       lfs.enable = true;
     };
 
+    # Some machines still have a hand-made file here, and a .before-hm backup of
+    # an even older one, which stops the activation. All it says is in `ignores`.
+    xdg.configFile."git/ignore".force = true;
+
     programs.delta = {
       enable = true;
       enableGitIntegration = true;
