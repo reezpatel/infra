@@ -5,6 +5,14 @@
     programs.git = {
       enable = true;
 
+      # Gradle caches inside a repo hold tens of thousands of files. With
+      # showUntrackedFiles = "all" they made `git status` larger than the 2 MB
+      # that two-runner may send, which cut the runner off every 15 seconds.
+      ignores = [
+        "**/.claude/settings.local.json"
+        ".gradle-local/"
+      ];
+
       settings = {
         user = {
           name = "Reez";
