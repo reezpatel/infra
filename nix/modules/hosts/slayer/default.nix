@@ -29,10 +29,6 @@
       ({config, ...}: {
         hostname = "slayer";
 
-        # Slayer hosts the :6400 Dispatch gateway itself; it only needs the
-        # trinity-gateway runner (two-runner-2), not the primary instance.
-        services.two-runner.primary.enable = false;
-
         # app.twodb.io -> the TwoDB v4 server, the Komodo stack "twodb". It
         # binds 4000 to slayer's NetBird IP, NOT loopback. 4000 is NOT opened
         # in the firewall: people come in through nginx on 443. nginx answers
@@ -127,11 +123,7 @@
           group = config.services.nginx.group;
         };
 
-        # Dispatch gateway (:6400) for two-runner agents on the NetBird mesh
-        # (http://slayer.lan.nb:6400). Mesh-only — never on the public NIC;
-        # Macs and humans go through nginx on 443.
         networking.firewall.interfaces."nb-default".allowedTCPPorts = [
-          6400
           # Second postgres instance (already bound to slayer's NetBird IP),
           # mesh-only — alongside the host postgres on 5432 (postgresql module).
           5439

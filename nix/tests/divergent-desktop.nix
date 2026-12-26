@@ -26,7 +26,6 @@ let
         services.netbird.enable = lib.mkForce false;
         services.prometheus.exporters.node.enable = lib.mkForce false;
         services.alloy.enable = lib.mkForce false;
-        services.two-runner.primary.enable = lib.mkForce false;
         netboot-server.enable = lib.mkForce false;
         virtualisation.podman.enable = lib.mkForce false;
         services.target.enable = lib.mkForce false;

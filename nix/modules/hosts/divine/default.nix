@@ -40,12 +40,6 @@
         # Chrome-per-space for the Toolkit Chrome host connector (runs on two-runner-2).
         services.two-runner.browsers.enable = true;
         nvidiaGpu.enableCuda = true;
-        # AI pipelines for Dispatch/Toolkit; gpu = true exposes the NVIDIA driver so whisper runs on CUDA.
-        services.two-runner.pipelines = {
-          enable = true;
-          gpu = true;
-          concurrency = 1;
-        };
         # Vite dev-server defaults (5173 + --port increments) + a broad dev
         # range, opened on the LAN NICs only. Interface globs use IPTABLES
         # syntax — trailing '+' (enp+/wlp+), NOT '*' (which is matched

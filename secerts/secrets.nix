@@ -128,30 +128,10 @@ in
     rpi5
   ];
 
-  # two-runner (Dispatch agent) enrollment token — ONE shared token for every
-  # machine (Dispatch → Enrollment tokens). The file is the bare
-  # `twodbenroll_…` token, no KEY= prefix. Same host set as twodb-runner-key.
-  # Rotate: agenix -e secerts/twodb-enroll.age
-  "twodb-enroll.age".publicKeys = [
-    user1
-    muse
-    vixen
-    divine
-    luffy
-    trinity
-    divergent
-    ace
-    atomata
-    rpi1
-    rpi2
-    rpi3
-    rpi4
-    rpi5
-  ];
-
-  # Second two-runner instance (two-runner-2) — enrolls against the Dispatch
-  # gateway on trinity (trinity.lan.nb:6422) with its own enrollment token.
-  # Same host set as twodb-enroll. Rotate: agenix -e secerts/twodb-enroll-2.age
+  # two-runner-2 (Dispatch agent) enrollment token — ONE shared token for every
+  # machine, for the Dispatch gateway on trinity (trinity.lan.nb:6422). The file
+  # is the bare `twodbenroll_…` token, no KEY= prefix.
+  # Rotate: agenix -e secerts/twodb-enroll-2.age
   "twodb-enroll-2.age".publicKeys = [
     user1
     muse
