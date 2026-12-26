@@ -14,6 +14,7 @@
       samba
       twodb-runner
       two-runner
+      twodb-worker
       monitoring-server
 
       # Host-specific

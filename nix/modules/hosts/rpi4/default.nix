@@ -16,6 +16,7 @@
       home
       twodb-runner
       two-runner
+      twodb-worker
 
       # Identity
       ({ config, ... }: {

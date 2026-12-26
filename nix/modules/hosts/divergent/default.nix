@@ -13,6 +13,7 @@
       netboot-server
       twodb-runner
       two-runner
+      twodb-worker
 
       # Host-specific
       inputs.disko.nixosModules.disko

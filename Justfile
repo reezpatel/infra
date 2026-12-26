@@ -96,6 +96,22 @@ update-package attr system="x86_64-linux":
   # possibly-stale nix-update on PATH.
   nix run .#nix-update -- --flake --system "{{system}}" --option extra-platforms "{{system}}" "${args[@]}" "{{attr}}"
 
+# Pin twodb-worker to a release of the twodb repo: just update-twodb-worker 2.0.25
+update-twodb-worker version:
+  #!/usr/bin/env bash
+  set -euo pipefail
+
+  cd nix
+  # GitHub gives the checksums, so nothing is downloaded here.
+  curl -fsSL "https://api.github.com/repos/reezpatel/twodb/releases/tags/v{{version}}" | jq -e --arg v "{{version}}" '
+    [.assets[] | select(.name | startswith("twodb-worker-")) | {
+      key: (.name | ltrimstr("twodb-worker-" + $v + "-") | rtrimstr(".tar.gz")),
+      value: ("sha256:" + (.digest | ltrimstr("sha256:")))
+    }] | if length == 3 then {version: $v, hashes: from_entries} else error("the release does not have all programs yet") end
+  ' > pkgs/twodb-worker.json.new || { rm -f pkgs/twodb-worker.json.new; exit 1; }
+  mv pkgs/twodb-worker.json.new pkgs/twodb-worker.json
+  cat pkgs/twodb-worker.json
+
 kill-builds:
   #!/usr/bin/env bash
   set -euo pipefail

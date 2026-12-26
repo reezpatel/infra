@@ -16,6 +16,7 @@
       # Services
       postgresql
       two-runner
+      twodb-worker
       komodo-core
       chisel
       socksd

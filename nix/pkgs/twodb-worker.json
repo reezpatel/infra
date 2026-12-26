@@ -1,0 +1,8 @@
+{
+  "version": "2.0.28",
+  "hashes": {
+    "aarch64-darwin": "sha256:9e8f9c7e9e4f05b717160cd2850d32f2b373100914cf101511bbd54a66009bc2",
+    "aarch64-linux": "sha256:1cd586f530d1400e6a713e3d8e9a246a90b411dfd22b290e09cab979c0fc2a1e",
+    "x86_64-linux": "sha256:6f31d1e41fe418da21426b14ed1d0e618004c0771ed1aeba25c22bf539c73623"
+  }
+}

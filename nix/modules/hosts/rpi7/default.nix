@@ -14,6 +14,7 @@
       base
       rpi-netboot
       home
+      twodb-worker
 
       # Identity
       ({ config, ... }: {

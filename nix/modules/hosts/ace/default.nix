@@ -11,6 +11,7 @@
       macbook
       twodb-runner
       two-runner
+      twodb-worker
 
       (
         {pkgs, ...}: {
